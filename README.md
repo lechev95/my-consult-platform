@@ -29,11 +29,13 @@
 
 ```
 apps-script/        Google Apps Script бекенд (db_*.gs – Pod 1, api_*.gs – Pod 2)
-frontend/           Публичен сайт (Cloudflare Pages root)
+frontend/           Всичко, което се публикува (Cloudflare Pages output directory)
+  index.html …      Публичен сайт → https://<домейн>/
+  admin/            Админ панел (Pod 5) → https://<домейн>/admin/
   js/api.js         ЕДИНСТВЕНАТА точка за заявки към бекенда
   js/mock-data.json JSON контракт – 10 примерни имота
-  js/config.example.js  шаблон за config.js (config.js не се комитва)
-admin/              Админ панел (Pod 5)
+  js/config.example.js  шаблон за config.js (config.js не се комитва; в продукция се генерира при build)
+scripts/            Build скрипт за Cloudflare (генерира frontend/js/config.js)
 docs/               Техническа документация + manuals/ (ръководства)
 ```
 
@@ -46,11 +48,16 @@ git clone https://github.com/lechev95/my-consult-platform.git
 cd my-consult-platform
 git checkout develop
 cp frontend/js/config.example.js frontend/js/config.js   # попълни API_URL или остави USE_MOCK: true
-npx serve .            # или Live Server във VS Code
-# отвори http://localhost:3000/frontend/
+npx serve frontend     # или Live Server във VS Code с папка frontend
+# сайт: http://localhost:3000/   админ: http://localhost:3000/admin/
 ```
 
 При `USE_MOCK: true` фронтендът чете `frontend/js/mock-data.json`, затова Pod 3, 4 и 5 могат да работят, без да чакат API-то.
+
+## Насоки за стажантите
+
+**Започни оттук:** [docs/guides/](docs/guides/README.md) – общи правила (Git, работа с AI), насоки по задачи за всеки Pod и чеклист „готово ли е“.
+AI асистентите (Cursor, Copilot, Claude Code, Codex) четат автоматично [AGENTS.md](AGENTS.md); ако ползваш AI в браузъра, копирай го в началото на разговора.
 
 ## Git правила
 
@@ -70,7 +77,7 @@ npx serve .            # или Live Server във VS Code
 | Pod 2 – API/Portals | REST API, кеш, Google Sign-In, снимки, XML Feed | `apps-script/api_*.gs`, `frontend/js/api.js` |
 | Pod 3 – Public Catalog | дизайн система, начална страница, каталог, филтри | `frontend/index.html`, `frontend/catalog.html`, `frontend/js/catalog.js`, `frontend/css/` |
 | Pod 4 – Details/Tools | детайлна страница, галерия, карта, калкулатор, форми | `frontend/property.html`, `frontend/js/property.js`, `frontend/js/calculator.js` |
-| Pod 5 – Admin/QA/Docs | админ панел, Chart.js, QA, деплой, ръководства | `admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
+| Pod 5 – Admin/QA/Docs | админ панел, Chart.js, QA, деплой, ръководства | `frontend/admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
 
 ### Екип от 10 ученика
 
