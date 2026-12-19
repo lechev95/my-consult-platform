@@ -1,7 +1,7 @@
 # Pod 5 – Admin / QA / Docs: насоки по задачите
 
 > Първо прочети [Общите правила](00-OBSHTI-PRAVILA.md).
-> Твоите файлове: `admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` (+ `docs/QA_TEST_PLAN.md`, `.github/workflows/` по Issue).
+> Твоите файлове: `frontend/admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` (+ `docs/QA_TEST_PLAN.md`, `.github/workflows/` по Issue).
 
 ## Ролята на Pod 5
 
@@ -10,7 +10,7 @@
 1. **Сигурността е на сървъра.** Скриване на меню или проверка на имейл в JavaScript **не** е защита – всеки може да отвори DevTools. Истинската проверка (ID token + `ALLOWED_EMAILS`) е в Apps Script (Pod 2). Ти само показваш екрана за вход и пращаш токена.
 2. **Данните от формите на сайта са написани от непознати.** Име „`<img src=x onerror=…>`“ от формата за оглед, показано с `innerHTML` в админа, изпълнява код в браузъра на брокера (XSS). В админа **винаги** `textContent` или escape функция.
 
-Данни – само през `frontend/js/api.js` (от `admin/` го импортираш с относителен път, напр. `../frontend/js/api.js` – виж бележката за Cloudflare в #22). Дизайн – от `frontend/styleguide.html` на Pod 3.
+Админ панелът е в `frontend/admin/` и се публикува на `/admin/` заедно със сайта. Данни – само през `frontend/js/api.js` (от `frontend/admin/` го импортираш като `../js/api.js`). Дизайн – от `frontend/styleguide.html` на Pod 3.
 
 ---
 
@@ -19,8 +19,8 @@
 ### #23 Скелет на админ панела
 
 **Подход:**
-1. `admin/index.html` – екран за вход: лого, бутон „Вход с Google“ (засега води директно към dashboard).
-2. `admin/dashboard.html` – странично меню: Dashboard, Имоти, Клиенти, Напомняния, Архив, Търсене. На мобилен – менюто се свива в бутон.
+1. `frontend/admin/index.html` – екран за вход: лого, бутон „Вход с Google“ (засега води директно към dashboard).
+2. `frontend/admin/dashboard.html` – странично меню: Dashboard, Имоти, Клиенти, Напомняния, Архив, Търсене. На мобилен – менюто се свива в бутон.
 3. Една обща структура (header + меню) за всички админ страници. Не копирай менюто в 6 файла на ръка – или една страница с раздели, сменяни с JS, или малка функция `renderLayout()`, която го вмъква.
 4. `<meta name="robots" content="noindex, nofollow">` на всички админ страници.
 
@@ -104,16 +104,24 @@
 
 ### #22 Cloudflare Pages: свързване и Preview URL-и
 
-**С ментора** (той има достъп до акаунта и одобрява). Безплатният план е достатъчен; не въвеждай карта.
+**С ментора** (акаунтът е на фирмата/ментора, не твой). Безплатният план е достатъчен; не въвеждай карта. Цялата целева настройка е описана в [`docs/DEPLOYMENT.md`](../DEPLOYMENT.md) §2 – там е и „защо“.
 
 **Подход:**
-1. Workers & Pages → Create → Pages → Connect to Git → `lechev95/my-consult-platform`.
-2. Production branch `main`, Preview за останалите бранчове.
-3. **Две решения, които трябва да вземеш с ментора, преди да натиснеш Deploy** (запиши ги в `DEPLOYMENT.md`):
-   - **Output directory.** Ако е `frontend`, папката `admin/` **няма да се публикува**, а `admin/` импортира `../frontend/js/api.js`. Варианти: output = корена на репото (тогава сайтът е на `/frontend/`), преместване на админа в `frontend/admin/` (засяга Pod 5 и README) или build команда, която събира двете папки. Предложи вариант с плюсове и минуси.
-   - **`config.js` в продукция.** Файлът не се комитва, а без него сайтът е винаги в mock режим. Стойностите в него не са тайни (`API_URL`, `GOOGLE_CLIENT_ID` са публични), затова вариантите са: build команда, която генерира `config.js` от environment variables в Cloudflare, или комитнат `config.prod.js`. Предложи и съгласувай.
-4. Провери, че PR към `develop` получава Preview URL (коментар от Cloudflare в PR-а).
-5. `DEPLOYMENT.md` – без тайни; линк към живия сайт в `README.md`.
+1. Напиши `scripts/build-config.mjs` по изискванията в `DEPLOYMENT.md` §2 (Node без външни пакети, ~20–30 реда). Тествай локално:
+   - `node scripts/build-config.mjs` → трябва да създаде `frontend/js/config.js` с `USE_MOCK: true`;
+   - `API_URL=https://example.com USE_MOCK=false node scripts/build-config.mjs` → реалните стойности;
+   - `CF_PAGES_BRANCH=main node scripts/build-config.mjs` (без `API_URL`) → трябва да **падне** с ясно съобщение.
+   След теста изтрий локално генерирания `config.js` или го върни към своя (той е в `.gitignore`, не се комитва).
+2. Свържи Cloudflare Pages с ментора: Production branch `main`, Build command `node scripts/build-config.mjs`, Output directory `frontend`.
+3. Environment variables – отделно за Production и Preview (таблицата в DEPLOYMENT.md). Preview е с `USE_MOCK=true`, за да не пишат тестовете в реалните таблици.
+4. Провери: PR към `develop` получава Preview URL (коментар от Cloudflare в PR-а); `/` показва сайта, `/admin/` – админа; в DevTools → Network `js/config.js` се зарежда.
+5. По желание: `frontend/_headers` с `X-Robots-Tag: noindex` за `/admin/*`.
+6. Линк към живия сайт в `README.md`; попълни в `DEPLOYMENT.md` всичко, което се е различавало от описаното (без тайни).
+
+**Капани:**
+- `USE_MOCK` идва от средата като **текст** – `"false"` е истина в JavaScript (`if ("false")` минава). Сравнявай изрично: `process.env.USE_MOCK === "false"`.
+- Ако build-ът мине, но сайтът е в mock режим в продукция – провери променливите за **Production** (не Preview) и направи нов деплой; променливите важат само за нови build-ове.
+- Ако забравиш output directory `frontend`, Cloudflare ще публикува целия репо, включително `docs/` и `apps-script/`.
 
 ### #24 QA тест-план и правила за ревю
 
@@ -128,7 +136,7 @@
 **Подход:**
 1. `.github/workflows/checks.yml`, тригер `pull_request` към `develop` и `main`.
 2. Проверки (всички безплатни, без регистрация с карта):
-   - HTML валидиране (напр. `npx html-validate "frontend/**/*.html" "admin/**/*.html"` – с конфигурация, която не е прекалено строга в началото);
+   - HTML валидиране (напр. `npx html-validate "frontend/**/*.html"` – с конфигурация, която не е прекалено строга в началото);
    - забранени файлове: стъпка, която пада, ако в PR-а има `config.js`, `.clasp.json`, `.clasprc.json`, `.env`;
    - търсене на тайни (напр. gitleaks – провери условията му за лични и за организационни репота).
 3. Частните репота имат ограничен брой безплатни минути за Actions на месец – дръж проверките бързи (под 1–2 мин).
@@ -158,5 +166,5 @@
 - Ако махна проверката за вход в JavaScript, какво пречи на някого да види данните?
 - Покажи ми как се показва име на клиент в таблицата. Защо не `innerHTML`?
 - Какво става с графиката, ако я нарисуваш втори път?
-- Къде ще се публикува `admin/` в Cloudflare?
+- Какво ще стане, ако някой отвори `/admin/` без вход? Какво точно пази данните?
 - Покажи ми бъг репорт, по който колегата може да възпроизведе проблема без да те пита.

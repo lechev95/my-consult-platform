@@ -32,12 +32,13 @@
 1. **Всички заявки от фронтенда към бекенда минават само през `frontend/js/api.js`.** Никакъв `fetch` към Apps Script в други файлове. Страниците викат `listProperties()`, `getProperty(id)`, `createInquiry()`, `createValuation()` и т.н.
 2. **JSON контрактът е `frontend/js/mock-data.json`** (схема в `docs/ARCHITECTURE.md` §4). Използвай полетата точно с тези имена (`id`, `dealType`, `price`, `area`, `photos`, `lat`, `lng`…). Не ги преименувай.
 3. `api.js` и `mock-data.json` са **общи файлове** – не ги променяй, освен ако задачата изрично го казва.
-4. Конфигурацията е в `window.APP_CONFIG` от `frontend/js/config.js` (не се комитва). `USE_MOCK: true` = данни от mock файла.
+4. Конфигурацията е в `window.APP_CONFIG` от `frontend/js/config.js` (не се комитва; локално се копира от `config.example.js`, в продукция се генерира при build). `USE_MOCK: true` = данни от mock файла.
 5. В Apps Script: ID-та на таблици, папки, имейли и ключове се четат от **Script Properties** (`PropertiesService.getScriptProperties()`), никога не са хардкоднати.
 6. В Apps Script: колоните се намират **по име на заглавието**, не по номер (заради стари бъгове с разместени колони).
 7. Достъпът до Sheets е само през `db_*.gs` (Pod 1). `api_*.gs` (Pod 2) вика тези функции.
 8. Отговор на API: `{ "ok": true, "data": … }` или `{ "ok": false, "error": "съобщение на български" }`.
 9. POST към Apps Script: `Content-Type: text/plain;charset=utf-8` (без CORS preflight).
+10. Всичко публично е в `frontend/` (сайтът на `/`, админът в `frontend/admin/` на `/admin/`). Админът импортира `../js/api.js`.
 
 ## Сигурност
 
@@ -55,7 +56,7 @@
 | 2 API | `apps-script/api_*.gs`, `frontend/js/api.js`, `docs/ARCHITECTURE.md` (§5 API) |
 | 3 Каталог | `frontend/index.html`, `frontend/catalog.html`, `frontend/js/catalog.js`, `frontend/css/` |
 | 4 Детайли | `frontend/property.html`, `frontend/js/property.js`, `frontend/js/calculator.js` |
-| 5 Админ/QA/Docs | `admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
+| 5 Админ/QA/Docs | `frontend/admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
 
 Променяй само файловете на Pod-а на ученика (и файловете, изброени в неговия Issue).
 

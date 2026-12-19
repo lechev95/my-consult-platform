@@ -156,7 +156,7 @@ git merge develop
 Фронтендът ползва **ES модули** (`import` / `export`). Те **не работят**, ако отвориш HTML файла с двоен клик (`file:///…`). Трябва локален сървър:
 
 ```bash
-npx serve .            # после http://localhost:3000/frontend/
+npx serve frontend     # сайт: http://localhost:3000/   админ: http://localhost:3000/admin/
 ```
 
 или разширението **Live Server** във VS Code. Ако в конзолата видиш `CORS` или `Cannot use import statement outside a module`, това е причината.

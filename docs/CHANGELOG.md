@@ -9,6 +9,10 @@
 - Шаблони `frontend/js/api.js`, `frontend/js/mock-data.json`, `frontend/js/config.example.js`.
 - Технически документи: README, ARCHITECTURE, DEPLOYMENT, CHANGELOG, HANDOVER_ROADMAP.
 - Шаблони за потребителско и администраторско ръководство в `docs/manuals/`.
+- Насоки за стажантите (`docs/guides/`) и правила за AI асистенти (`AGENTS.md`).
+
+### Променено
+- Админ панелът е преместен в `frontend/admin/`, за да се публикува заедно със сайта (сайт на `/`, админ на `/admin/`).
 
 ## План на версиите
 

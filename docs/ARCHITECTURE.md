@@ -16,7 +16,7 @@
    Google Sheets (7 таблици)   +   Google Drive (PHOTOS, ОТЧЕТИ)
 ```
 
-Хостинг: Cloudflare Pages сервира `frontend/` (и `admin/`), Apps Script е отделен Web App. Цена: 0 лв.
+Хостинг: Cloudflare Pages публикува папка `frontend/` – сайтът е на `/`, админът (`frontend/admin/`) на `/admin/`. Apps Script е отделен Web App. Цена: 0 лв. Подробно: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## 2. Структура на папките
 
@@ -25,7 +25,8 @@
 | `apps-script/db_*.gs` | достъп до Sheets, валидиране, нормализация на телефони/дати, архив | 1 |
 | `apps-script/api_*.gs` | `doGet`, `doPost`, рутер, кеш, auth, снимки, XML Feed | 2 |
 | `frontend/` | публичен сайт; `js/api.js` е общ (Pod 2 собственик) | 3, 4 |
-| `admin/` | админ панел | 5 |
+| `frontend/admin/` | админ панел (публикува се на `/admin/`) | 5 |
+| `scripts/` | build скрипт за Cloudflare (генерира `config.js`) | 5 |
 | `docs/` | техническа документация, `docs/manuals/` – ръководства | всички / 5 |
 
 ## 3. Схема на Google Sheets (текущо състояние, 19.12.2026)

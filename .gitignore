@@ -158,7 +158,6 @@ vite.config.ts.timestamp-*
 
 # ---- my-consult-platform ----
 frontend/js/config.js
-admin/js/config.js
 .clasp.json
 .clasprc.json
 *.local.*
