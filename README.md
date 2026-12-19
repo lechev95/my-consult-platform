@@ -77,6 +77,14 @@ AI асистентите (Cursor, Copilot, Claude Code, Codex) четат ав�
 | Pod 4 – Details/Tools | детайлна страница, галерия, карта, калкулатор, форми | `frontend/property.html`, `frontend/js/property.js`, `frontend/js/calculator.js` |
 | Pod 5 – Admin/QA/Docs | админ панел, Chart.js, QA, деплой, ръководства | `admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
 
+### Екип от 10 ученика
+
+- Всеки Pod има **Разработчик А (Ядро)** и **Разработчик Б (Надграждане)** – по 240 ч. всеки. Задачите на Б са с етикет `developer-b`.
+- **Лидери** (етикет `lead`):
+  - Pod 2 · Б – **Backend лидер** за Pod 1 и Pod 2
+  - Pod 5 · Б – **Frontend/QA лидер** за Pod 3, Pod 4 и Pod 5
+- Лидерите правят първото ревю на PR-ите, помагат при Git конфликти и блокери и пишат седмично обобщение. Финалното одобрение и merge в `main` остават при ментора.
+
 ## Версии
 
 v0.1.0 (Седм. 1) → v0.2.0 → v0.3.0 → v0.4.0 → v0.5.0 → v1.0.0 (Седм. 6). Виж [docs/CHANGELOG.md](docs/CHANGELOG.md).
