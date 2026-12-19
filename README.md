@@ -1,0 +1,77 @@
+# М&Ю Консулт – Уеб платформа (`my-consult-platform`)
+
+Уеб платформа за „М&Ю Консулт“ ООД / M&Y Consult – посредничество при сделки с недвижими имоти, финансови и правни консултации, медиаторство и бизнес планове.
+
+Проектът се разработва от ученици по специалност „Приложно програмиране“ (МПОО Дейност 8, 240 астрономически часа на ученик).
+
+## Линкове
+
+| Ресурс | Линк |
+|---|---|
+| Публичен сайт (продукция) | _TBD – Cloudflare Pages_ |
+| Preview за всеки PR | автоматично от Cloudflare Pages |
+| Админ панел | `<сайт>/admin/` |
+| Apps Script Web App (API) | _TBD – виж [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)_ |
+| Google Drive (Sheets, PHOTOS, ОТЧЕТИ) | достъп само за екипа – попитай ментора |
+| Kanban дъска | GitHub Projects → „М&Ю Консулт – Kanban“ |
+
+## Стек (0 лв. разходи)
+
+- **Frontend:** HTML5, Tailwind CSS, Vanilla JavaScript (ES6+), Lucide Icons, Chart.js, Leaflet.js + OpenStreetMap
+- **Backend / API:** Google Apps Script (`doGet` / `doPost`, CacheService, XML Feed)
+- **База данни:** Google Sheets + Google Drive (PHOTOS, ОТЧЕТИ)
+- **Auth (админ):** Google Identity Services, проверка в Apps Script спрямо `ALLOWED_EMAILS`
+- **Хостинг:** Cloudflare Pages (папка `frontend/`) + Apps Script Web App
+
+Забранено: библиотеки или услуги, които изискват кредитна карта, платен план или отделен платен сървър.
+
+## Структура
+
+```
+apps-script/        Google Apps Script бекенд (db_*.gs – Pod 1, api_*.gs – Pod 2)
+frontend/           Публичен сайт (Cloudflare Pages root)
+  js/api.js         ЕДИНСТВЕНАТА точка за заявки към бекенда
+  js/mock-data.json JSON контракт – 10 примерни имота
+  js/config.example.js  шаблон за config.js (config.js не се комитва)
+admin/              Админ панел (Pod 5)
+docs/               Техническа документация + manuals/ (ръководства)
+```
+
+Подробно: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Локален старт
+
+```bash
+git clone https://github.com/lechev95/my-consult-platform.git
+cd my-consult-platform
+git checkout develop
+cp frontend/js/config.example.js frontend/js/config.js   # попълни API_URL или остави USE_MOCK: true
+npx serve .            # или Live Server във VS Code
+# отвори http://localhost:3000/frontend/
+```
+
+При `USE_MOCK: true` фронтендът чете `frontend/js/mock-data.json`, затова Pod 3, 4 и 5 могат да работят, без да чакат API-то.
+
+## Git правила
+
+- `main` – продукция, защитен, merge само чрез PR и одобрение от ментора.
+- `develop` – интеграция; всички PR-и се правят към `develop`.
+- Бранчове: `feature/<issue-id>-<кратко-име>` и `fix/<issue-id>-<кратко-име>`, напр. `feature/12-catalog-filters`.
+- Комит съобщения: `[#12] Добавя филтър по цена` (номерът на Issue-то отпред).
+- PR описанието съдържа `Closes #12`.
+- Пипай САМО файловете на своя Pod. Общи файлове (`frontend/js/api.js`, `frontend/js/mock-data.json`) се променят след съгласуване в Issue.
+- Ако PR-ът променя колони в Sheets, API параметри или добавя функционалност, обнови съответния файл в `/docs` в същия PR – иначе няма merge.
+
+## Pods (потоци)
+
+| Pod | Отговорност | Файлове |
+|---|---|---|
+| Pod 1 – Data/Sheets | поправка на таблиците, DASHBOARD, архив | `apps-script/db_*.gs`, `docs/ARCHITECTURE.md` |
+| Pod 2 – API/Portals | REST API, кеш, Google Sign-In, снимки, XML Feed | `apps-script/api_*.gs`, `frontend/js/api.js` |
+| Pod 3 – Public Catalog | дизайн система, начална страница, каталог, филтри | `frontend/index.html`, `frontend/catalog.html`, `frontend/js/catalog.js`, `frontend/css/` |
+| Pod 4 – Details/Tools | детайлна страница, галерия, карта, калкулатор, форми | `frontend/property.html`, `frontend/js/property.js`, `frontend/js/calculator.js` |
+| Pod 5 – Admin/QA/Docs | админ панел, Chart.js, QA, деплой, ръководства | `admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
+
+## Версии
+
+v0.1.0 (Седм. 1) → v0.2.0 → v0.3.0 → v0.4.0 → v0.5.0 → v1.0.0 (Седм. 6). Виж [docs/CHANGELOG.md](docs/CHANGELOG.md).
