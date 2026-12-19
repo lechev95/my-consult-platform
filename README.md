@@ -52,6 +52,11 @@ npx serve .            # или Live Server във VS Code
 
 При `USE_MOCK: true` фронтендът чете `frontend/js/mock-data.json`, затова Pod 3, 4 и 5 могат да работят, без да чакат API-то.
 
+## Насоки за стажантите
+
+**Започни оттук:** [docs/guides/](docs/guides/README.md) – общи правила (Git, работа с AI), насоки по задачи за всеки Pod и чеклист „готово ли е“.
+AI асистентите (Cursor, Copilot, Claude Code, Codex) четат автоматично [AGENTS.md](AGENTS.md); ако ползваш AI в браузъра, копирай го в началото на разговора.
+
 ## Git правила
 
 - `main` – продукция, защитен, merge само чрез PR и одобрение от ментора.
