@@ -8,7 +8,7 @@
 2. Копирай файловете от `apps-script/` (или използвай `clasp push`; `.clasp.json` не се комитва).
 3. **Project Settings → Script Properties** – тук се пазят конфигурациите:
    - `ALLOWED_EMAILS` – имейли със запетая, които имат достъп до админ панела
-   - `SHEET_IDS` – JSON с ID-тата на 7-те таблици
+   - `SHEET_IDS` – JSON с ID-тата на 7-те таблици. По време на разработка – ID-тата на копията в `DEV – М&Ю Консулт` (`DEV_*`). Към оригиналните таблици се превключва само при продукционен деплой, с одобрение на ментора.
    - `PHOTOS_FOLDER_ID`, `REPORTS_FOLDER_ID`
    - `GOOGLE_CLIENT_ID` – OAuth Client ID за Google Sign-In
 4. **Deploy → New deployment → Web app**: Execute as „Me“, Who has access „Anyone“.
