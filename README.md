@@ -13,7 +13,7 @@
 | Админ панел | `<сайт>/admin/` |
 | Apps Script Web App (API) | _TBD – виж [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)_ |
 | Google Drive (Sheets, PHOTOS, ОТЧЕТИ) | достъп само за екипа – попитай ментора |
-| Kanban дъска | GitHub Projects → „М&Ю Консулт – Kanban“ |
+| Kanban дъска | [М&Ю Консулт – Kanban](https://github.com/users/lechev95/projects/7) |
 
 ## Стек (0 лв. разходи)
 
