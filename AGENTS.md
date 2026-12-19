@@ -56,7 +56,7 @@
 | 2 API | `apps-script/api_*.gs`, `frontend/js/api.js`, `docs/ARCHITECTURE.md` (§5 API) |
 | 3 Каталог | `frontend/index.html`, `frontend/catalog.html`, `frontend/js/catalog.js`, `frontend/css/` |
 | 4 Детайли | `frontend/property.html`, `frontend/js/property.js`, `frontend/js/calculator.js` |
-| 5 Админ/QA/Docs | `frontend/admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
+| 5 Админ/QA/Docs | `frontend/admin/*`, `scripts/`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` |
 
 Променяй само файловете на Pod-а на ученика (и файловете, изброени в неговия Issue).
 

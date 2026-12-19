@@ -1,7 +1,7 @@
 # Pod 5 – Admin / QA / Docs: насоки по задачите
 
 > Първо прочети [Общите правила](00-OBSHTI-PRAVILA.md).
-> Твоите файлове: `frontend/admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` (+ `docs/QA_TEST_PLAN.md`, `.github/workflows/` по Issue).
+> Твоите файлове: `frontend/admin/*`, `docs/DEPLOYMENT.md`, `docs/HANDOVER_ROADMAP.md`, `docs/manuals/*` (+ `docs/QA_TEST_PLAN.md`, `.github/workflows/`, `scripts/build-config.mjs` по Issue).
 
 ## Ролята на Pod 5
 
