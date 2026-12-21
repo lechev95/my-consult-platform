@@ -8,9 +8,9 @@
 
 | Ресурс | Линк |
 |---|---|
-| Публичен сайт (продукция) | _TBD – Cloudflare Pages_ |
-| Preview за всеки PR | автоматично от Cloudflare Pages |
-| Админ панел | `<сайт>/admin/` |
+| Публичен сайт (продукция) | https://my-consult-platform.pages.dev (Cloudflare Pages проект `my-consult-platform`; работи след първия успешен build на `main`) |
+| Preview за всеки PR | автоматично от Cloudflare Pages: `https://<бранч>.my-consult-platform.pages.dev` (с `USE_MOCK=true`) |
+| Админ панел | https://my-consult-platform.pages.dev/admin/ |
 | Apps Script Web App (API) | _TBD – виж [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)_ |
 | Google Drive (Sheets, PHOTOS, ОТЧЕТИ) | достъп само за екипа – попитай ментора |
 | Kanban дъска | [М&Ю Консулт – Kanban](https://github.com/users/lechev95/projects/7) |
