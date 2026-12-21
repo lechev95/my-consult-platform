@@ -33,32 +33,33 @@ function requireApiUrl() {
 }
 
 /**
- * Изпраща заявка с timeout 15 секунди и връща полето `data` от отговора.
+ * Изпраща заявка с timeout 15 секунди (включва четенето на отговора) и връща `data`.
  * @param {string|URL} url Адрес на заявката.
  * @param {RequestInit} [options] Опции за fetch (метод, headers, body).
  * @returns {Promise<*>} `data` от `{ ok: true, data }`.
  * @throws {Error} Съобщение на български за: изтекло време, липса на мрежа,
- *   отговор, който не е JSON, или `{ ok: false, error }` от сървъра.
+ *   отговор, който не е JSON или няма очакваната форма, или `{ ok: false, error }` от сървъра.
  */
 async function request(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let res;
+  let json;
   try {
-    res = await fetch(url, { ...options, signal: controller.signal });
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    json = await res.json();
   } catch (err) {
     if (err.name === "AbortError") throw new Error("Сървърът не отговаря. Опитайте отново.");
+    if (err instanceof SyntaxError) throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
     throw new Error("Няма връзка със сървъра. Проверете интернет връзката си.");
   } finally {
     clearTimeout(timer);
   }
-  let json;
-  try {
-    json = await res.json();
-  } catch {
+  if (json === null || typeof json !== "object" || typeof json.ok !== "boolean") {
     throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
   }
-  if (!json.ok) throw new Error(json.error || "Възникна грешка. Опитайте по-късно.");
+  if (!json.ok) {
+    throw new Error(typeof json.error === "string" && json.error ? json.error : "Възникна грешка. Опитайте по-късно.");
+  }
   return json.data;
 }
 
