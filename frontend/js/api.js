@@ -124,7 +124,7 @@ export async function getProperty(id) {
  * @throws {Error} Съобщение на български при невалидни данни или проблем със заявката.
  */
 export async function createInquiry(data) {
-  if (CONFIG.USE_MOCK) { console.info("[mock] createInquiry", data); return { id: "K-MOCK" }; }
+  if (CONFIG.USE_MOCK) { console.info("[mock] createInquiry"); return { id: "K-MOCK" }; }
   return apiPost("createInquiry", data);
 }
 
@@ -135,7 +135,7 @@ export async function createInquiry(data) {
  * @throws {Error} Съобщение на български при невалидни данни или проблем със заявката.
  */
 export async function createValuation(data) {
-  if (CONFIG.USE_MOCK) { console.info("[mock] createValuation", data); return { id: "S-MOCK" }; }
+  if (CONFIG.USE_MOCK) { console.info("[mock] createValuation"); return { id: "S-MOCK" }; }
   return apiPost("createValuation", data);
 }
 
