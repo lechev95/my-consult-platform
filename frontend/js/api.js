@@ -9,18 +9,43 @@
 const CONFIG = window.APP_CONFIG || { USE_MOCK: true };
 const MOCK_URL = new URL("./mock-data.json", import.meta.url);
 
+const TIMEOUT_MS = 15000;
+
+/**
+ * Изпраща заявка с timeout 15 секунди (включва четенето на отговора) и връща разчетения JSON.
+ * Ползва се и от реалния API, и от mock режима, за да е еднакво поведението.
+ * @param {string|URL} url Адрес на заявката.
+ * @param {RequestInit} [options] Опции за fetch (метод, headers, body).
+ * @returns {Promise<*>} Разчетеният JSON.
+ * @throws {Error} Съобщение на български за: изтекло време, липса на мрежа или отговор, който не е JSON.
+ */
+async function fetchJson(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    return await res.json();
+  } catch (err) {
+    if (err.name === "AbortError") throw new Error("Сървърът не отговаря. Опитайте отново.");
+    if (err instanceof SyntaxError) throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
+    throw new Error("Няма връзка със сървъра. Проверете интернет връзката си.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Зарежда mock-data.json (ползва се при USE_MOCK = true).
  * @returns {Promise<{properties: Object[]}>} Съдържанието на mock файла.
- * @throws {Error} Ако файлът не може да се зареди.
+ * @throws {Error} Съобщение на български при timeout, липса на мрежа или невалиден файл.
  */
 async function loadMock() {
-  const res = await fetch(MOCK_URL);
-  if (!res.ok) throw new Error("Неуспешно зареждане на mock-data.json");
-  return res.json();
+  const json = await fetchJson(MOCK_URL);
+  if (json === null || typeof json !== "object" || !Array.isArray(json.properties)) {
+    throw new Error("Неуспешно зареждане на примерните данни. Опитайте по-късно.");
+  }
+  return json;
 }
-
-const TIMEOUT_MS = 15000;
 
 /**
  * Връща API_URL или хвърля грешка, ако конфигурацията е непълна.
@@ -33,7 +58,7 @@ function requireApiUrl() {
 }
 
 /**
- * Изпраща заявка с timeout 15 секунди (включва четенето на отговора) и връща `data`.
+ * Изпраща заявка към API-то и връща `data` от отговора.
  * @param {string|URL} url Адрес на заявката.
  * @param {RequestInit} [options] Опции за fetch (метод, headers, body).
  * @returns {Promise<*>} `data` от `{ ok: true, data }`.
@@ -41,19 +66,7 @@ function requireApiUrl() {
  *   отговор, който не е JSON или няма очакваната форма, или `{ ok: false, error }` от сървъра.
  */
 async function request(url, options = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let json;
-  try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    json = await res.json();
-  } catch (err) {
-    if (err.name === "AbortError") throw new Error("Сървърът не отговаря. Опитайте отново.");
-    if (err instanceof SyntaxError) throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
-    throw new Error("Няма връзка със сървъра. Проверете интернет връзката си.");
-  } finally {
-    clearTimeout(timer);
-  }
+  const json = await fetchJson(url, options);
   if (json === null || typeof json !== "object" || typeof json.ok !== "boolean") {
     throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
   }
