@@ -15,25 +15,48 @@ async function loadMock() {
   return res.json();
 }
 
-async function apiGet(action, params = {}) {
-  const url = new URL(CONFIG.API_URL);
-  url.search = new URLSearchParams({ action, ...params }).toString();
-  const res = await fetch(url);
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error || "API грешка");
+const TIMEOUT_MS = 15000;
+
+function requireApiUrl() {
+  if (!CONFIG.API_URL) throw new Error("Липсва адрес на сървъра. Свържете се с администратора.");
+  return CONFIG.API_URL;
+}
+
+async function request(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, { ...options, signal: controller.signal });
+  } catch (err) {
+    if (err.name === "AbortError") throw new Error("Сървърът не отговаря. Опитайте отново.");
+    throw new Error("Няма връзка със сървъра. Проверете интернет връзката си.");
+  } finally {
+    clearTimeout(timer);
+  }
+  let json;
+  try {
+    json = await res.json();
+  } catch {
+    throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
+  }
+  if (!json.ok) throw new Error(json.error || "Възникна грешка. Опитайте по-късно.");
   return json.data;
+}
+
+async function apiGet(action, params = {}) {
+  const url = new URL(requireApiUrl());
+  url.search = new URLSearchParams({ action, ...params }).toString();
+  return request(url);
 }
 
 async function apiPost(action, body = {}) {
   // text/plain избягва CORS preflight към Apps Script
-  const res = await fetch(CONFIG.API_URL, {
+  return request(requireApiUrl(), {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify({ action, ...body }),
   });
-  const json = await res.json();
-  if (!json.ok) throw new Error(json.error || "API грешка");
-  return json.data;
 }
 
 /** Публичен каталог. filters: { dealType, type, city, district, priceMin, priceMax, areaMin, areaMax } */
