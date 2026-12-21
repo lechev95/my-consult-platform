@@ -121,12 +121,16 @@ export async function listProperties(filters = {}) {
 /**
  * Детайли за един имот.
  * @param {string} id ID на имота, напр. "PS001".
- * @returns {Promise<Object|null>} Имотът по контракта на mock-data.json
- *   (в mock режим – `null`, ако не е намерен).
- * @throws {Error} „Имотът не е намерен“ или друго съобщение на български (реален API).
+ * @returns {Promise<Object>} Имотът по контракта на mock-data.json.
+ * @throws {Error} „Имотът не е намерен“, ако няма такъв имот (еднакво в mock и в реален режим),
+ *   или друго съобщение на български при проблем със заявката.
  */
 export async function getProperty(id) {
-  if (CONFIG.USE_MOCK) return (await loadMock()).properties.find((p) => p.id === id) || null;
+  if (CONFIG.USE_MOCK) {
+    const property = (await loadMock()).properties.find((p) => p.id === id);
+    if (!property) throw new Error("Имотът не е намерен");
+    return property;
+  }
   return apiGet("getProperty", { id });
 }
 
