@@ -95,7 +95,7 @@
 | Метод | `action` | Параметри | Auth | Описание |
 |---|---|---|---|---|
 | GET | `listProperties` | `dealType, type, city, district, priceMin, priceMax, areaMin, areaMax` | – | Публичен каталог (кеширан) |
-| GET | `getProperty` | `id` | – | Детайли + снимки |
+| GET | `getProperty` | `id` | – | Детайли + снимки. Ако няма такъв имот: `{ "ok": false, "error": "Имотът не е намерен" }` |
 | POST | `createInquiry` | `name, phone, propertyId, message` | – | Запитване за оглед → КУПУВАЧИ |
 | POST | `createValuation` | `name, phone, address, type, message` | – | „Заяви оценка“ → ПРОДАВАЧИ |
 | GET | `dashboard` | – | idToken | Статистики за админ |
@@ -116,3 +116,6 @@ POST заявките се изпращат с `Content-Type: text/plain` (за 
 | Отговорът не е JSON (напр. HTML страница от Apps Script) | „Неочакван отговор от сървъра. Опитайте по-късно.“ |
 | `{ "ok": false, "error": "…" }` | Текстът от `error` (или „Възникна грешка. Опитайте по-късно.“) |
 | Липсва `API_URL` при `USE_MOCK: false` | „Липсва адрес на сървъра. Свържете се с администратора.“ |
+| `mock-data.json` не може да се зареди или няма масив `properties` (mock режим) | „Неуспешно зареждане на примерните данни. Опитайте по-късно.“ (timeout и мрежови грешки – както по-горе) |
+
+**Договор на `getProperty(id)`:** при липсващ имот функцията **хвърля** `Error("Имотът не е намерен")` – и в реален, и в mock режим (не връща `null`). Страницата на имота (Pod 4) обработва само един случай: `try/catch` около извикването и показва `err.message`. Mock режимът ползва същия timeout и същите съобщения като реалния API.
