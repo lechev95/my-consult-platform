@@ -6,7 +6,7 @@
  * Шаблон: функциите връщат mock данни при USE_MOCK = true.
  * TODO (Pod 2, Седмица 2–3): реални заявки към Apps Script.
  */
-const CONFIG = window.APP_CONFIG || { USE_MOCK: true };
+const CONFIG = globalThis.window?.APP_CONFIG || { USE_MOCK: true };
 const MOCK_URL = new URL("./mock-data.json", import.meta.url);
 
 const TIMEOUT_MS = 15000;
@@ -157,3 +157,190 @@ export async function createValuation(data) {
 }
 
 // TODO (Pod 2): dashboard, reminders, search, create, update, archive, uploadPhoto – с idToken от Google Sign-In.
+
+// Issue #33: локална подготовка за ръчно публикуване. URL адресите са константи,
+// независими от данните на имота и от настройките за Apps Script.
+const PORTAL_CONFIG = {
+  "imot.bg": {
+    url: "https://www.imot.bg/",
+    navigationWarning: "Влезте в профила си в imot.bg и изберете „Добави обява“.",
+  },
+  "alo.bg": {
+    url: "https://www.alo.bg/choose_subcat.php",
+    navigationWarning: "Влезте в профила си в alo.bg и изберете категория за публикуване.",
+  },
+};
+
+const RESIDENTIAL_TYPES = new Set(["Апартамент", "Къща", "Гарсониера"]);
+const PROPERTY_TYPES = new Set([...RESIDENTIAL_TYPES, "Офис", "Магазин", "Парцел"]);
+const LISTING_NUMBER = new Intl.NumberFormat("bg-BG", { maximumSignificantDigits: 21 });
+
+// Тези стойности служат единствено за откриване на частни данни, попаднали
+// по погрешка в публичен текст. Никоя от тях не се добавя към обявата.
+const PRIVATE_FIELDS = [
+  "id", "address", "lat", "lng", "name", "owner", "client", "tenant", "landlord", "seller", "buyer",
+  "ownerName", "clientName", "tenantName",
+  "landlordName", "sellerName", "buyerName", "brokerName", "phone", "email",
+  "ownerPhone", "tenantPhone", "landlordPhone", "sellerPhone", "buyerPhone",
+  "clientPhone", "ownerEmail", "clientEmail", "tenantEmail", "sellerEmail", "buyerEmail",
+  "notes", "internalNotes", "contractDetails", "idToken", "token", "apiKey", "sheetId",
+  "spreadsheetId", "internalId", "privateLink", "password", "accessToken",
+];
+
+function normalizedText(value) {
+  return typeof value === "string" ? value.replace(/\s+/gu, " ").trim() : "";
+}
+
+function isPrivateText(text, privateValues) {
+  const lower = text.toLocaleLowerCase("bg-BG");
+  // Контакти, URL, кодове, адреси и изрично обозначена вътрешна информация.
+  const contactPattern = /@|https?:|www\.|(?:[\p{L}\d-]+\.)+(?:bg|com|net|org|io|info|eu)(?![\p{L}\d])|(?:\+?\d[\s().-]*){9,}/iu;
+  const addressPattern = /(?:^|[^\p{L}])(?:ул\.|бул\.|адрес\s*:|тел\.)/iu;
+  const privateLabelPattern = /(?:^|[^\p{L}])(?:телефон|e-mail|имейл|email|егн|собственик|наемател|наемодател|продавач|купувач|клиент|комисион\p{L}*|договор\p{L}*|бележки|парола|token|bearer|api[_ -]?key|sheet[_ -]?id)(?!\p{L})/iu;
+  return contactPattern.test(text) || addressPattern.test(text) || privateLabelPattern.test(text)
+    || privateValues.some((value) => lower.includes(value));
+}
+
+function publicText(value, privateValues, warnings, label, multiline = false) {
+  if (typeof value !== "string") return "";
+  // Допускаме само обикновени знаци за форматиране и параграфи; непознато
+  // маркиране или код се пропуска заедно със засегнатия фрагмент.
+  const plain = value.replace(/\r\n?/g, "\n")
+    .replace(/<\/?(?:p|div)>|<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/?(?:b|strong|i|em|u)>/gi, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/\*\*|__|`/g, "");
+  if (/[<>]|&(?:#\w+|\w+);|[\p{Cf}]/u.test(plain)) {
+    warnings.push(`„${label}“ съдържа непознато маркиране. Текстът е пропуснат.`);
+    return "";
+  }
+  const fragments = (multiline ? plain.split(/\n+/) : [plain]).map(normalizedText).filter(Boolean);
+  const safe = fragments.filter((fragment) => !/[\p{Cc}]|\b(?:undefined|null|NaN)\b/u.test(fragment) && !isPrivateText(fragment, privateValues));
+  if (safe.length !== fragments.length) {
+    warnings.push(`„${label}“ съдържа потенциално непублични данни или маркиране. Засегнатият текст е пропуснат.`);
+  }
+  return safe.filter((fragment) => !/^(?:[-–—]+|null|undefined|nan)$/iu.test(fragment)).join(multiline ? "\n\n" : " ");
+}
+
+function formatListingNumber(value) {
+  return LISTING_NUMBER.format(value).replace(/[\u00a0\u202f]/g, " ");
+}
+
+function listingTitle(source, parameters) {
+  const { dealType, type, rooms, city, district } = parameters;
+  const apartmentNames = ["", "Едностаен", "Двустаен", "Тристаен", "Четиристаен"];
+  const apartmentName = rooms >= 5 ? "Многостаен" : apartmentNames[rooms];
+  const fallback = type === "Апартамент" && apartmentName ? `${apartmentName} апартамент` : type;
+  // Използваме смисленото публично заглавие, като премахваме повторени
+  // обозначения за сделка. При липса на тип използваме фактическия шаблон.
+  let title = source.replace(/(?:^|\s)(?:продава се|продава|продажба на|за продажба|отдава се под наем|отдава под наем|под наем|за наем|продажба:|наем:)(?=\s|$)/giu, " ");
+  title = normalizedText(title).replace(/^[\s,–-]+|[\s,–-]+$/g, "");
+  if (type === "Апартамент" && !/апартамент/iu.test(title)) {
+    title = title.replace(/^(едностаен|двустаен|тристаен|четиристаен|многостаен)(?=\s|$)/iu, "$1 апартамент");
+  }
+  if (!title.toLocaleLowerCase("bg-BG").includes(type.toLocaleLowerCase("bg-BG"))) title = fallback;
+
+  // Премахваме точните завършващи локации (например „в Лозенец“),
+  // като запазваме съществената част от заглавието.
+  for (const location of [district, city].filter(Boolean)) {
+    const escaped = location.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    title = title.replace(new RegExp(`(?:\\s+(?:в|гр\\.|кв\\.)\\s+|\\s*[–,-]\\s*)${escaped}$`, "iu"), "");
+  }
+  const lower = title.toLocaleLowerCase("bg-BG");
+  const locations = [city, district].filter((location, index, values) => location
+    && values.indexOf(location) === index && !lower.includes(location.toLocaleLowerCase("bg-BG"))
+    && !(location === "Център" && /центъра/iu.test(title)));
+  const withDeal = dealType === "Продажба"
+    ? `Продава ${title[0].toLocaleLowerCase("bg-BG")}${title.slice(1)}` : `${title} под наем`;
+  return locations.length ? `${withDeal} – ${locations.join(", ")}` : withDeal;
+}
+
+function listingParameterLines(parameters) {
+  const { dealType, type, city, district, price, area, rooms, floor, totalFloors, yearBuilt, exposure, heating } = parameters;
+  const lines = [`Вид сделка: ${dealType}`, `Вид имот: ${type}`, `Град: ${city}`];
+  if (district) lines.push(`Квартал: ${district}`);
+  const priceLine = `${formatListingNumber(price)} €`;
+  lines.push(dealType === "Наем" ? `Месечен наем: ${priceLine}/месец` : `Цена: ${priceLine}`);
+  lines.push(`Площ: ${formatListingNumber(area)} кв.м.`);
+  if (rooms !== undefined) lines.push(`Брой стаи: ${rooms}`);
+  if (floor !== undefined) lines.push(`Етаж: ${floor}${totalFloors === undefined ? "" : ` от ${totalFloors}`}`);
+  else if (totalFloors !== undefined) lines.push(`Общо етажи: ${totalFloors}`);
+  if (yearBuilt !== undefined) lines.push(`Година на строителство: ${yearBuilt} г.`);
+  if (exposure) lines.push(`Изложение: ${exposure}`);
+  if (heating) lines.push(`Отопление: ${heating}`);
+  return lines;
+}
+
+/**
+ * Подготвя публичен текст за преглед и ръчно публикуване в избрания портал.
+ * @param {Object} property Имот по JSON контракта в docs/ARCHITECTURE.md §4.
+ * @param {"imot.bg"|"alo.bg"} portal Портал за ръчно публикуване.
+ * @returns {{portal: string, title: string, description: string, parameters: {
+ *   dealType: "Продажба"|"Наем", type: string, city: string, district?: string,
+ *   price: number, currency: "EUR", area: number, rooms?: number, floor?: number,
+ *   totalFloors?: number, yearBuilt?: number, exposure?: string, heating?: string
+ * }, clipboardText: string, portalUrl: string, warnings: string[]}} Данни за преглед.
+ * @throws {Error} Българско съобщение при невалиден имот, портал, сделка или задължително поле.
+ */
+export function formatForPortal(property, portal) {
+  if (!property || typeof property !== "object" || ![Object.prototype, null].includes(Object.getPrototypeOf(property))) {
+    throw new Error("Невалидни данни за имота.");
+  }
+  if (typeof portal !== "string" || !Object.hasOwn(PORTAL_CONFIG, portal)) throw new Error("Неподдържан портал за публикуване.");
+  if (property.dealType !== "sale" && property.dealType !== "rent") throw new Error("Невалиден вид сделка.");
+
+  const warnings = [];
+  const privateValues = PRIVATE_FIELDS.map((field) => property[field])
+    .filter((value) => typeof value === "string" || typeof value === "number")
+    .map((value) => normalizedText(String(value)).toLocaleLowerCase("bg-BG"))
+    .filter((value) => value.length >= 3);
+  const type = publicText(property.type, privateValues, warnings, "Вид имот");
+  const city = publicText(property.city, privateValues, warnings, "Град");
+  if (!PROPERTY_TYPES.has(type) || !city) throw new Error("Липсва необходимата информация за имота (вид или град).");
+  if (!Number.isFinite(property.price) || property.price < 0) throw new Error("Невалидна цена на имота.");
+  if (!Number.isFinite(property.area) || property.area <= 0) throw new Error("Невалидна площ на имота.");
+
+  const parameters = { dealType: property.dealType === "sale" ? "Продажба" : "Наем", type, city };
+  function addText(field, label) {
+    const value = publicText(property[field], privateValues, warnings, label);
+    if (value) parameters[field] = value;
+    else warnings.push(`Липсва валидна информация за „${label}“.`);
+  }
+  function addInteger(field, label, min) {
+    const value = property[field];
+    if (Number.isSafeInteger(value) && value >= min) parameters[field] = value;
+    else warnings.push(`Липсва валидна информация за „${label}“.`);
+  }
+  addText("district", "Квартал");
+  Object.assign(parameters, { price: property.price, currency: "EUR", area: property.area });
+  if (property.price === 0) warnings.push("Цената е 0 €. Проверете я преди публикуване.");
+  if (RESIDENTIAL_TYPES.has(type)) addInteger("rooms", "Брой стаи", 1);
+  if (type !== "Парцел") {
+    addInteger("floor", "Етаж", 0);
+    addInteger("totalFloors", "Общо етажи", 1);
+    if (parameters.floor > parameters.totalFloors) {
+      delete parameters.totalFloors;
+      warnings.push("Етажът надвишава общия брой етажи. Общият брой е пропуснат.");
+    }
+    addInteger("yearBuilt", "Година на строителство", 1);
+    addText("exposure", "Изложение");
+    addText("heating", "Отопление");
+  }
+
+  const sourceTitle = publicText(property.title, privateValues, warnings, "Заглавие");
+  if (!sourceTitle) warnings.push("Липсва публично заглавие. Използван е фактически шаблон.");
+  const title = listingTitle(sourceTitle, parameters);
+  const sourceDescription = publicText(property.description, privateValues, warnings, "Описание", true);
+  const description = sourceDescription
+    || `${parameters.type} ${property.dealType === "sale" ? "за продажба" : "под наем"} – ${[city, parameters.district].filter(Boolean).join(", ")}. Площ: ${formatListingNumber(parameters.area)} кв.м.`;
+  if (!sourceDescription) warnings.push("Липсва публично описание. Използван е фактически шаблон.");
+  const clipboardText = ["ЗАГЛАВИЕ", title, "ОПИСАНИЕ", description, "ПАРАМЕТРИ", listingParameterLines(parameters).join("\n")].join("\n\n");
+  const config = PORTAL_CONFIG[portal];
+  warnings.push(config.navigationWarning, "Проверете категорията, задължителните полета и дължината на текста във формуляра на портала.");
+  warnings.push(Array.isArray(property.photos) && property.photos.length
+    ? "Качете само одобрени за публикуване снимки ръчно."
+    : "Липсват снимки за имота. Добавете одобрени снимки ръчно при необходимост.");
+  warnings.push("Прегледайте текста за лични и вътрешни данни преди копиране и публикуване.");
+  return { portal, title, description, parameters, clipboardText, portalUrl: config.url, warnings };
+}
