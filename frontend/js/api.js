@@ -10,6 +10,39 @@ const CONFIG = window.APP_CONFIG || { USE_MOCK: true };
 const MOCK_URL = new URL("./mock-data.json", import.meta.url);
 
 const TIMEOUT_MS = 15000;
+const SERVER_ERROR = "Възникна грешка. Опитайте по-късно.";
+const INVALID_RESPONSE = "Неочакван отговор от сървъра. Опитайте по-късно.";
+const ACCESS_ERROR = "Нямате достъп. Влезте отново.";
+
+// Пропускаме само договорените публични съобщения от API-то.
+// Непознат текст може да съдържа вътрешни подробности или лични данни.
+const PUBLIC_API_ERRORS = new Set([
+  SERVER_ERROR,
+  "Имотът не е намерен",
+  "Непознато действие",
+  "Невалидни данни",
+  "Невалидна заявка",
+  "Невалиден формат на заявката",
+  "Необходим е вход",
+  "Нямате достъп",
+  "Сесията е изтекла",
+  ACCESS_ERROR,
+]);
+
+/** Превръща грешките при fetch и четене на тялото в безопасни съобщения. */
+function connectionError(error, signal) {
+  if (signal.aborted || error?.name === "AbortError") {
+    return new Error("Сървърът не отговаря. Опитайте отново.");
+  }
+  if (error instanceof SyntaxError) return new Error(INVALID_RESPONSE);
+  return new Error("Няма връзка със сървъра. Проверете интернет връзката си.");
+}
+
+/** Проверява минималната структура на имот от JSON контракта. */
+function isProperty(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value) &&
+    typeof value.id === "string" && value.id.length > 0;
+}
 
 /**
  * Изпраща заявка с timeout 15 секунди (включва четенето на отговора) и връща разчетения JSON.
@@ -17,18 +50,29 @@ const TIMEOUT_MS = 15000;
  * @param {string|URL} url Адрес на заявката.
  * @param {RequestInit} [options] Опции за fetch (метод, headers, body).
  * @returns {Promise<*>} Разчетеният JSON.
- * @throws {Error} Съобщение на български за: изтекло време, липса на мрежа или отговор, който не е JSON.
+ * @throws {Error} Съобщение на български при timeout, мрежова, HTTP или JSON грешка.
  */
 async function fetchJson(url, options = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    return await res.json();
-  } catch (err) {
-    if (err.name === "AbortError") throw new Error("Сървърът не отговаря. Опитайте отново.");
-    if (err instanceof SyntaxError) throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
-    throw new Error("Няма връзка със сървъра. Проверете интернет връзката си.");
+    let response;
+    try {
+      response = await fetch(url, { ...options, signal: controller.signal });
+    } catch (error) {
+      throw connectionError(error, controller.signal);
+    }
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) throw new Error(ACCESS_ERROR);
+      throw new Error(SERVER_ERROR);
+    }
+
+    try {
+      return await response.json();
+    } catch (error) {
+      throw connectionError(error, controller.signal);
+    }
   } finally {
     clearTimeout(timer);
   }
@@ -41,7 +85,8 @@ async function fetchJson(url, options = {}) {
  */
 async function loadMock() {
   const json = await fetchJson(MOCK_URL);
-  if (json === null || typeof json !== "object" || !Array.isArray(json.properties)) {
+  if (json === null || typeof json !== "object" || !Array.isArray(json.properties) ||
+      !json.properties.every(isProperty)) {
     throw new Error("Неуспешно зареждане на примерните данни. Опитайте по-късно.");
   }
   return json;
@@ -50,11 +95,17 @@ async function loadMock() {
 /**
  * Връща API_URL или хвърля грешка, ако конфигурацията е непълна.
  * @returns {string} Адресът на Apps Script Web App.
- * @throws {Error} „Липсва адрес на сървъра…“ ако API_URL не е зададен.
+ * @throws {Error} Съобщение на български при липсващ или невалиден API_URL.
  */
 function requireApiUrl() {
   if (!CONFIG.API_URL) throw new Error("Липсва адрес на сървъра. Свържете се с администратора.");
-  return CONFIG.API_URL;
+  try {
+    const url = new URL(CONFIG.API_URL);
+    if (!["http:", "https:"].includes(url.protocol)) throw new Error();
+    return url.href;
+  } catch (ignored) {
+    throw new Error("Невалиден адрес на сървъра. Свържете се с администратора.");
+  }
 }
 
 /**
@@ -63,16 +114,17 @@ function requireApiUrl() {
  * @param {RequestInit} [options] Опции за fetch (метод, headers, body).
  * @returns {Promise<*>} `data` от `{ ok: true, data }`.
  * @throws {Error} Съобщение на български за: изтекло време, липса на мрежа,
- *   отговор, който не е JSON или няма очакваната форма, или `{ ok: false, error }` от сървъра.
+ *   HTTP грешка, невалиден JSON, неочаквана форма или безопасна API грешка.
  */
 async function request(url, options = {}) {
   const json = await fetchJson(url, options);
-  if (json === null || typeof json !== "object" || typeof json.ok !== "boolean") {
-    throw new Error("Неочакван отговор от сървъра. Опитайте по-късно.");
+  if (json === null || typeof json !== "object" || Array.isArray(json) || typeof json.ok !== "boolean") {
+    throw new Error(INVALID_RESPONSE);
   }
   if (!json.ok) {
-    throw new Error(typeof json.error === "string" && json.error ? json.error : "Възникна грешка. Опитайте по-късно.");
+    throw new Error(PUBLIC_API_ERRORS.has(json.error) ? json.error : SERVER_ERROR);
   }
+  if (!Object.prototype.hasOwnProperty.call(json, "data")) throw new Error(INVALID_RESPONSE);
   return json.data;
 }
 
@@ -85,7 +137,7 @@ async function request(url, options = {}) {
  */
 async function apiGet(action, params = {}) {
   const url = new URL(requireApiUrl());
-  url.search = new URLSearchParams({ action, ...params }).toString();
+  url.search = new URLSearchParams({ ...params, action }).toString();
   return request(url);
 }
 
@@ -97,11 +149,17 @@ async function apiGet(action, params = {}) {
  * @throws {Error} Виж `request`.
  */
 async function apiPost(action, body = {}) {
+  let payload;
+  try {
+    payload = JSON.stringify({ ...body, action });
+  } catch (ignored) {
+    throw new Error("Невалидни данни");
+  }
   // text/plain избягва CORS preflight към Apps Script
   return request(requireApiUrl(), {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ action, ...body }),
+    body: payload,
   });
 }
 
@@ -115,7 +173,9 @@ async function apiPost(action, body = {}) {
  */
 export async function listProperties(filters = {}) {
   if (CONFIG.USE_MOCK) return (await loadMock()).properties;
-  return apiGet("listProperties", filters);
+  const properties = await apiGet("listProperties", filters);
+  if (!Array.isArray(properties) || !properties.every(isProperty)) throw new Error(INVALID_RESPONSE);
+  return properties;
 }
 
 /**
@@ -131,7 +191,18 @@ export async function getProperty(id) {
     if (!property) throw new Error("Имотът не е намерен");
     return property;
   }
-  return apiGet("getProperty", { id });
+  const property = await apiGet("getProperty", { id });
+  if (!isProperty(property)) throw new Error(INVALID_RESPONSE);
+  return property;
+}
+
+/** Изпраща публична форма и проверява договора за ID на създадения запис. */
+async function submitForm(action, data) {
+  const result = await apiPost(action, data);
+  if (!result || typeof result.id !== "string" || !result.id) {
+    throw new Error(INVALID_RESPONSE);
+  }
+  return result;
 }
 
 /**
@@ -142,7 +213,7 @@ export async function getProperty(id) {
  */
 export async function createInquiry(data) {
   if (CONFIG.USE_MOCK) { console.info("[mock] createInquiry"); return { id: "K-MOCK" }; }
-  return apiPost("createInquiry", data);
+  return submitForm("createInquiry", data);
 }
 
 /**
@@ -153,7 +224,7 @@ export async function createInquiry(data) {
  */
 export async function createValuation(data) {
   if (CONFIG.USE_MOCK) { console.info("[mock] createValuation"); return { id: "S-MOCK" }; }
-  return apiPost("createValuation", data);
+  return submitForm("createValuation", data);
 }
 
 // TODO (Pod 2): dashboard, reminders, search, create, update, archive, uploadPhoto – с idToken от Google Sign-In.
